@@ -120,6 +120,9 @@ st.markdown(
         padding: 14px 18px;
         margin: 8px 0;
         border: 1px solid rgba(124,58,237,0.2);
+        color: #f9fafb;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
     .msg-assistant {
         background: rgba(255,255,255,0.03);
@@ -127,6 +130,22 @@ st.markdown(
         padding: 14px 18px;
         margin: 8px 0;
         border: 1px solid rgba(255,255,255,0.06);
+        color: #f9fafb;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+    .msg-user *, .msg-assistant * {
+        color: inherit;
+    }
+    .msg-user a, .msg-assistant a {
+        color: #c4b5fd;
+        text-decoration: underline;
+    }
+    .msg-user code, .msg-assistant code {
+        color: #f9fafb;
+        background: rgba(255,255,255,0.08);
+        padding: 0 0.25rem;
+        border-radius: 6px;
     }
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
