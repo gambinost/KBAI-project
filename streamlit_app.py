@@ -132,7 +132,7 @@ st.markdown(
         margin: 8px 0;
         border: 1px solid rgba(255,255,255,0.06);
         color: #f9fafb;
-        white-space: pre-wrap;
+        white-space: normal;
         overflow-wrap: anywhere;
     }
     .msg-user *, .msg-assistant * {
@@ -148,6 +148,10 @@ st.markdown(
         padding: 0 0.25rem;
         border-radius: 6px;
     }
+    .msg-assistant p { margin: 0.35rem 0; }
+    .msg-assistant h1, .msg-assistant h2, .msg-assistant h3, .msg-assistant h4 { margin: 0.7rem 0 0.35rem; }
+    .msg-assistant ul, .msg-assistant ol { margin: 0.35rem 0 0.35rem 1.25rem; }
+    .msg-assistant table { margin: 0.5rem 0; }
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(124,58,237,0.3); border-radius: 3px; }
