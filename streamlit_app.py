@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 from langchain_chroma import Chroma
 from dotenv import load_dotenv
 from src.embeddings import get_embeddings
-from src.rag_config import EMBEDDINGS_MODEL, SIMILARITY_THRESHOLD, VECTORSTORE_PATH
+from src.rag_config import SIMILARITY_THRESHOLD, VECTORSTORE_PATH
 
 load_dotenv()
 

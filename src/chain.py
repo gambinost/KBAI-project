@@ -63,7 +63,7 @@ class RAGChain(Runnable):
         if not docs:
             answer = (
                 "I couldn't find any knowledge-base chunks that meet the minimum "
-                f"cosine similarity threshold for this question. Please rephrase "
+                "cosine similarity threshold for this question. Please rephrase "
                 "the question or add more relevant documents to the knowledge base."
                 + DISCLAIMER
             )
