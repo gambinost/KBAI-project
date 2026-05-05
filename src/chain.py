@@ -14,13 +14,13 @@ from src.retriever import get_retriever
 load_dotenv()
 
 
-MODEL_NAME = "qwen/qwen3-32b"
+MODEL_NAME = "llama-3.3-70b-versatile"
 TEMPERATURE = 0.3
 
 
 DISCLAIMER = (
-    "\n\n---\nThis is an educational assistant based on retrieved documents in the knowledge base. "
-    "It may be incomplete, and it is not professional advice."
+    "\n\nDISCLAIMER: This assistant answers only from retrieved knowledge-base documents. "
+    "It may be incomplete or incorrect and is not professional advice."
 )
 
 

@@ -138,7 +138,8 @@ def list_documents() -> list[str]:
         if m is None:
             continue
         src = str((m or {}).get("source", "unknown")).replace("\\", "/")
-        sources.add(src)
+        # Collapse variants like "assets/foo.pdf" vs "foo.pdf" vs absolute paths.
+        sources.add(os.path.basename(src))
     return sorted(sources)
 
 

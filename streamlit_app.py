@@ -121,6 +121,7 @@ st.markdown(
         padding: 14px 18px;
         margin: 8px 0;
         border: 1px solid rgba(124,58,237,0.2);
+        color: #f9fafb;
     }
     .msg-assistant {
         background: rgba(255,255,255,0.03);
@@ -128,6 +129,23 @@ st.markdown(
         padding: 14px 18px;
         margin: 8px 0;
         border: 1px solid rgba(255,255,255,0.06);
+        color: #f9fafb;
+    }
+    .disclaimer {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255,255,255,0.08);
+        font-size: 0.78rem;
+        line-height: 1.25rem;
+        color: #9ca3af;
+    }
+    .disclaimer-title {
+        display: block;
+        font-size: 0.68rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #6b7280;
+        margin-bottom: 4px;
     }
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -214,8 +232,17 @@ def score_class(score: float) -> str:
     return "score-low"
 
 
+def _ensure_closed_code_fences(text: str) -> str:
+    """Close an unbalanced markdown code fence if the LLM output forgets to."""
+
+    if not text:
+        return ""
+    if text.count("```") % 2 == 1:
+        return text + "\n```"
+    return text
+
+
 def ask_question(question: str):
-    vs = get_vectorstore()
     docs_with_scores = similarity_search_with_relevance_scores(question, k=5)
     filtered = [
         (doc, score) for doc, score in docs_with_scores if score >= SIMILARITY_THRESHOLD
@@ -228,11 +255,11 @@ def ask_question(question: str):
             return None, None, all_scored, best_score
         return None, None, [], 0.0
 
-    from src.chain import DISCLAIMER, build_messages, llm_complete
+    from src.chain import build_messages, llm_complete
 
     context = "\n\n".join(doc.page_content for doc, _ in filtered)
     messages = build_messages(context=context, question=question)
-    answer = llm_complete(messages) + DISCLAIMER
+    answer = llm_complete(messages)
 
     return answer, filtered, docs_with_scores, None
 
@@ -243,7 +270,9 @@ with st.sidebar:
     st.markdown("---")
 
     chunks = get_all_chunks()
-    sources = sorted(set(c["source"] for c in chunks))
+    sources = sorted(
+        set((c["source"] or "").split("/")[-1].split("\\")[-1] for c in chunks)
+    )
 
     st.markdown("### Assets")
     col1, col2 = st.columns(2)
@@ -260,7 +289,11 @@ with st.sidebar:
 
     st.markdown("### Documents")
     for src in sources:
-        count = sum(1 for c in chunks if c["source"] == src)
+        count = sum(
+            1
+            for c in chunks
+            if (c["source"] or "").split("/")[-1].split("\\")[-1] == src
+        )
         short_name = src.rsplit(".", 1)[0].split("/")[-1].split("\\")[-1]
         st.markdown(
             f'<span class="source-badge">{short_name}</span> <small style="color:#6b7280">{count} chunks</small>',
@@ -335,7 +368,19 @@ with tab_chat:
                 f'<span class="score-badge {score_class(score)}">{score:.2%}</span>'
                 for doc, score in filtered
             )
-            full = f"{answer}<br><hr class='divider-gradient'><small style='color:#6b7280'>Sources:</small> {sources_html}"
+            answer = _ensure_closed_code_fences(answer)
+            disclaimer_html = (
+                "<div class='disclaimer'>"
+                "<span class='disclaimer-title'>⚠️ Disclaimer</span>"
+                "The assistant answers are based on the langchain documents and they might be outdated "
+                "Check Langchain's official documentations for up-to-date information."
+                "</div>"
+            )
+            full = (
+                f"{answer}"
+                f"\n\n{disclaimer_html}"
+                f"<br><hr class='divider-gradient'><small style='color:#6b7280'>Sources:</small> {sources_html}"
+            )
             st.session_state.messages.append({"role": "assistant", "content": full})
             st.markdown(
                 f'<div class="msg-assistant">{full}</div>', unsafe_allow_html=True
@@ -365,7 +410,9 @@ with tab_chat:
 # ─── DOCUMENTS TAB ────────────────────────────────────────────────
 with tab_docs:
     chunks = get_all_chunks()
-    sources = sorted(set(c["source"] for c in chunks))
+    sources = sorted(
+        set((c["source"] or "").split("/")[-1].split("\\")[-1] for c in chunks)
+    )
 
     col_a, col_b, col_c = st.columns(3)
     with col_a:
@@ -655,7 +702,15 @@ with tab_viz:
             with col1:
                 st.metric("Total Chunks", len(chunks))
             with col2:
-                st.metric("Unique Sources", len(set(c["source"] for c in chunks)))
+                st.metric(
+                    "Unique Sources",
+                    len(
+                        set(
+                            (c["source"] or "").split("/")[-1].split("\\")[-1]
+                            for c in chunks
+                        )
+                    ),
+                )
             with col3:
                 dim = embeddings.shape[1] if len(embeddings) > 0 else 0
                 st.metric("Embedding Dim", dim)
