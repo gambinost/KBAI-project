@@ -61,7 +61,7 @@ async def get_chunks(limit: int = 100, offset: int = 0):
 
     vectorstore = get_vectorstore()
 
-    docs = vectorstore.get()
+    docs = vectorstore.get(include=["documents", "metadatas"])
 
     all_docs = []
     for i, (doc_id, text, metadata) in enumerate(

@@ -3,12 +3,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 import sys
 from pathlib import Path
-from src.rag_config import SIMILARITY_THRESHOLD
-from src.retriever import get_vectorstore
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from src.rag_config import SIMILARITY_THRESHOLD
+from src.retriever import similarity_search_with_relevance_scores
 
 
 DEFAULT_QUERIES: list[str] = [
@@ -27,20 +28,18 @@ def _print_results(title: str, rows: Iterable[tuple[str, float]]) -> None:
 
 
 def main(queries: list[str] = DEFAULT_QUERIES) -> None:
-    vs = get_vectorstore()
-
     pass_count = 0
     for q in queries:
         print("\n" + "=" * 80)
         print(f"Query: {q}")
 
-        rel = vs.similarity_search_with_relevance_scores(q, k=5)
+        rel = similarity_search_with_relevance_scores(q, k=5)
         rel_rows = [
             (
                 f"{d.metadata.get('source', 'unknown')} p.{d.metadata.get('page', 'N/A')}",
-                float(s),
+                float(score),
             )
-            for d, s in rel
+            for d, score in rel
         ]
         _print_results(
             "relevance (>= is better; behaves like cosine similarity)", rel_rows
@@ -50,14 +49,8 @@ def main(queries: list[str] = DEFAULT_QUERIES) -> None:
         if best >= SIMILARITY_THRESHOLD:
             pass_count += 1
 
-        dist = vs.similarity_search_with_score(q, k=5)
-        dist_rows = [
-            (
-                f"{d.metadata.get('source', 'unknown')} p.{d.metadata.get('page', 'N/A')}",
-                float(s),
-            )
-            for d, s in dist
-        ]
+        # For cosine space in Chroma, distance ~= 1 - similarity.
+        dist_rows = [(label, float(1.0 - score)) for (label, score) in rel_rows]
         _print_results(
             "distance (<= is better; for cosine typically 1 - similarity)", dist_rows
         )

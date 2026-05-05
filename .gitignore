@@ -199,6 +199,14 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
+# Project artifacts (do not commit)
+data/
+assets/
+
+# Project artifacts
+data/
+assets/
+
 # Streamlit
 .streamlit/secrets.toml
 

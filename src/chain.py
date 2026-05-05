@@ -1,111 +1,156 @@
+from __future__ import annotations
+
+import os
 from typing import Iterator
+
 from dotenv import load_dotenv
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import Runnable, RunnableConfig
-from langchain_groq import ChatGroq
+from groq import Groq
+
+from src.kb_document import KBDocument
+from src.models.response_schema import RAGResponse, Source
 from src.retriever import get_retriever
-from src.models.response_schema import Source, RAGResponse
+
 
 load_dotenv()
 
 
-llm = ChatGroq(model="qwen/qwen3-32b", temperature=0.3)
+MODEL_NAME = "qwen/qwen3-32b"
+TEMPERATURE = 0.3
+
 
 DISCLAIMER = (
-    "\n\n---\nThis information is based on LangChain documentation. "
-    "Things could be outdated. Visit langchain.com for the most up-to-date information."
-)
-
-prompt_template = ChatPromptTemplate.from_template(
-    """Answer the question based only on the following context:
-
-{context}
-
-Question: {question}
-
-Provide a detailed answer:"""
+    "\n\n---\nThis is an educational assistant based on retrieved documents in the knowledge base. "
+    "It may be incomplete, and it is not professional advice."
 )
 
 
-def format_docs(docs):
-    return "\n\n".join(doc.page_content for doc in docs)
+SYSTEM_INSTRUCTIONS = (
+    "You are a helpful assistant. You must answer using ONLY the provided CONTEXT. "
+    "If the CONTEXT does not contain the answer, say you don't have enough information in the knowledge base. "
+    "Do not use outside knowledge."
+)
 
 
-def format_sources(docs) -> list[Source]:
-    return [
-        Source(
-            source=doc.metadata.get("source", "unknown"),
-            page=str(doc.metadata.get("page", "unknown")),
-            chunk=doc.page_content[:200] + "..."
-            if len(doc.page_content) > 200
-            else doc.page_content,
+def _get_client() -> Groq:
+    return Groq()
+
+
+def _llm_not_configured_message() -> str:
+    return (
+        "The LLM is not configured. Please set GROQ_API_KEY in your environment or .env file "
+        "and restart the server."
+    )
+
+
+def format_docs(docs: list[KBDocument]) -> str:
+    return "\n\n".join(d.page_content for d in docs if d.page_content)
+
+
+def format_sources(docs: list[KBDocument]) -> list[Source]:
+    out: list[Source] = []
+    for doc in docs:
+        text = doc.page_content or ""
+        src = str((doc.metadata or {}).get("source", "unknown")).replace("\\", "/")
+        out.append(
+            Source(
+                source=src,
+                page=str((doc.metadata or {}).get("page", "unknown")),
+                chunk=(text[:200] + "...") if len(text) > 200 else text,
+            )
         )
-        for doc in docs
+    return out
+
+
+def build_messages(*, context: str, question: str) -> list[dict[str, str]]:
+    system = (
+        f"{SYSTEM_INSTRUCTIONS}\n\nCONTEXT:\n{context}"
+        if context
+        else SYSTEM_INSTRUCTIONS
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": question},
     ]
 
 
-class RAGChain(Runnable):
-    def __init__(self, llm, prompt_template):
-        self.llm = llm
-        self.prompt_template = prompt_template
+def llm_complete(messages: list[dict[str, str]]) -> str:
+    if not os.getenv("GROQ_API_KEY"):
+        return _llm_not_configured_message()
 
-    def _get_retriever(self):
-        return get_retriever()
+    client = _get_client()
+    try:
+        resp = client.chat.completions.create(
+            model=MODEL_NAME,
+            temperature=TEMPERATURE,
+            messages=messages,
+        )
+        # OpenAI-compatible response shape.
+        content = getattr(resp.choices[0].message, "content", "")
+        return content or ""
+    except Exception:
+        return (
+            "The LLM request failed. Please verify GROQ_API_KEY and model availability."
+        )
 
-    def invoke(
-        self, input: dict, config: RunnableConfig | None = None, **kwargs
-    ) -> RAGResponse:
+
+def llm_stream(messages: list[dict[str, str]]) -> Iterator[str]:
+    if not os.getenv("GROQ_API_KEY"):
+        yield _llm_not_configured_message()
+        return
+
+    client = _get_client()
+    try:
+        stream = client.chat.completions.create(
+            model=MODEL_NAME,
+            temperature=TEMPERATURE,
+            messages=messages,
+            stream=True,
+        )
+        for event in stream:
+            try:
+                delta = event.choices[0].delta
+                piece = getattr(delta, "content", None)
+            except Exception:
+                piece = None
+            if piece:
+                yield piece
+    except Exception:
+        yield "The LLM request failed. Please verify GROQ_API_KEY and model availability."
+
+
+class RAGChain:
+    def invoke(self, input: dict) -> RAGResponse:
         question = input["question"]
-        retriever = self._get_retriever()
-
-        docs = retriever.invoke(question)
-
+        docs = get_retriever().invoke(question)
         if not docs:
             answer = (
-                "I couldn't find any knowledge-base chunks that meet the minimum "
-                f"cosine similarity threshold for this question. Please rephrase "
-                "the question or add more relevant documents to the knowledge base."
+                "I couldn't find any knowledge-base chunks that meet the minimum cosine similarity threshold "
+                "for this question. Please rephrase the question or add more relevant documents."
                 + DISCLAIMER
             )
             return {"answer": answer, "sources": []}
 
         context = format_docs(docs)
-        messages = self.prompt_template.format_messages(
-            context=context, question=question
-        )
-        answer = self.llm.invoke(messages).content + DISCLAIMER
+        messages = build_messages(context=context, question=question)
+        answer = llm_complete(messages) + DISCLAIMER
+        return {"answer": answer, "sources": format_sources(docs)}
 
-        sources = format_sources(docs)
-
-        return {"answer": answer, "sources": sources}
-
-    def stream(
-        self, input: dict, config: RunnableConfig | None = None
-    ) -> Iterator[str]:
+    def stream(self, input: dict) -> Iterator[str]:
         question = input["question"]
-        retriever = self._get_retriever()
-
-        docs = retriever.invoke(question)
-
+        docs = get_retriever().invoke(question)
         if not docs:
             yield (
-                "I couldn't find any knowledge-base chunks that meet the minimum "
-                "cosine similarity threshold for this question. Please rephrase "
-                "the question or add more relevant documents to the knowledge base."
+                "I couldn't find any knowledge-base chunks that meet the minimum cosine similarity threshold "
+                "for this question. Please rephrase the question or add more relevant documents."
             )
             yield DISCLAIMER
             return
 
         context = format_docs(docs)
-        messages = self.prompt_template.format_messages(
-            context=context, question=question
-        )
-
-        for chunk in self.llm.stream(messages):
-            if chunk.content:
-                yield chunk.content
-
+        messages = build_messages(context=context, question=question)
+        for piece in llm_stream(messages):
+            yield piece
         yield DISCLAIMER
 
 
-rag_chain = RAGChain(llm, prompt_template)
+rag_chain = RAGChain()

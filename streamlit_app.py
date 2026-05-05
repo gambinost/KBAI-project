@@ -5,10 +5,11 @@ from sklearn.manifold import TSNE
 from sklearn.decomposition import PCA
 import plotly.express as px
 import plotly.graph_objects as go
-from langchain_chroma import Chroma
 from dotenv import load_dotenv
-from src.embeddings import get_embeddings
-from src.rag_config import EMBEDDINGS_MODEL, SIMILARITY_THRESHOLD, VECTORSTORE_PATH
+from src.embeddings import get_embedding_model
+from src.rag_config import SIMILARITY_THRESHOLD
+from src.chroma_store import get_collection
+from src.retriever import similarity_search_with_relevance_scores
 
 load_dotenv()
 
@@ -143,22 +144,18 @@ st.markdown(
 # ─── CACHED RESOURCES ─────────────────────────────────────────────
 @st.cache_resource
 def get_vectorstore():
-    embeddings = get_embeddings()
-    return Chroma(
-        persist_directory=VECTORSTORE_PATH,
-        embedding_function=embeddings,
-    )
+    return get_collection()
 
 
 @st.cache_resource
 def get_embeddings_model():
-    return get_embeddings()
+    return get_embedding_model()
 
 
 @st.cache_data(show_spinner=False)
 def _fetch_chrome_data():
     vs = get_vectorstore()
-    data = vs._collection.get(include=["embeddings", "documents", "metadatas"])
+    data = vs.get(include=["embeddings", "documents", "metadatas"])
     chunks = []
     for i in range(len(data["ids"])):
         meta = data["metadatas"][i] if data["metadatas"] else {}
@@ -219,7 +216,7 @@ def score_class(score: float) -> str:
 
 def ask_question(question: str):
     vs = get_vectorstore()
-    docs_with_scores = vs.similarity_search_with_relevance_scores(question, k=5)
+    docs_with_scores = similarity_search_with_relevance_scores(question, k=5)
     filtered = [
         (doc, score) for doc, score in docs_with_scores if score >= SIMILARITY_THRESHOLD
     ]
@@ -231,11 +228,11 @@ def ask_question(question: str):
             return None, None, all_scored, best_score
         return None, None, [], 0.0
 
-    from src.chain import llm, prompt_template, DISCLAIMER
+    from src.chain import DISCLAIMER, build_messages, llm_complete
 
     context = "\n\n".join(doc.page_content for doc, _ in filtered)
-    messages = prompt_template.format_messages(context=context, question=question)
-    answer = llm.invoke(messages).content + DISCLAIMER
+    messages = build_messages(context=context, question=question)
+    answer = llm_complete(messages) + DISCLAIMER
 
     return answer, filtered, docs_with_scores, None
 

@@ -2,14 +2,14 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from src.models.request_schema import QueryRequest
 from src.chain import (
-    rag_chain,
-    get_retriever,
-    format_sources,
-    format_docs,
-    prompt_template,
-    llm,
     DISCLAIMER,
+    build_messages,
+    format_docs,
+    format_sources,
+    llm_stream,
+    rag_chain,
 )
+from src.retriever import get_retriever
 import json
 
 router = APIRouter()
@@ -55,13 +55,12 @@ async def ask_stream(request: QueryRequest):
             )
             return
         context = format_docs(docs)
-        messages = prompt_template.format_messages(context=context, question=question)
+        messages = build_messages(context=context, question=question)
 
         full_answer = ""
-        for chunk in llm.stream(messages):
-            if chunk.content:
-                full_answer += chunk.content
-                yield f"data: {json.dumps({'chunk': chunk.content})}\n\n"
+        for piece in llm_stream(messages):
+            full_answer += piece
+            yield f"data: {json.dumps({'chunk': piece})}\n\n"
 
         full_answer += DISCLAIMER
         sources = format_sources(docs)
