@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import re
 from sklearn.manifold import TSNE
 from sklearn.decomposition import PCA
 import plotly.express as px
@@ -236,6 +237,30 @@ def score_class(score: float) -> str:
     return "score-low"
 
 
+def _compact_blank_lines(text: str) -> str:
+    """Reduce excessive vertical whitespace in model output.
+
+    Streamlit chat bubbles use `white-space: pre-wrap`, so multiple consecutive
+    blank lines from PDF extraction/LLM formatting become huge gaps.
+
+    We compact runs of 3+ newlines down to 2 newlines, but preserve code blocks.
+    """
+
+    if not text:
+        return ""
+
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+
+    parts = normalized.split("```")
+    for i in range(0, len(parts), 2):
+        # Outside code fences: collapse "many blank lines" -> a single blank line.
+        parts[i] = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", parts[i])
+        # Also trim trailing spaces on otherwise-empty lines.
+        parts[i] = re.sub(r"[ \t]+\n", "\n", parts[i])
+
+    return "```".join(parts).strip()
+
+
 def ask_question(question: str):
     vs = get_vectorstore()
     docs_with_scores = vs.similarity_search_with_relevance_scores(question, k=5)
@@ -347,11 +372,13 @@ with tab_chat:
                             f"</div>",
                             unsafe_allow_html=True,
                         )
+            response = _compact_blank_lines(response)
             st.session_state.messages.append({"role": "assistant", "content": response})
             st.markdown(
                 f'<div class="msg-assistant">{response}</div>', unsafe_allow_html=True
             )
         else:
+            answer = _compact_blank_lines(answer)
             sources_html = " &nbsp;".join(
                 f'<span class="source-badge">{doc.metadata.get("source", "unknown").rsplit(".", 1)[0].split("/")[-1].split(chr(92))[-1]}</span>'
                 f'<span class="score-badge {score_class(score)}">{score:.2%}</span>'

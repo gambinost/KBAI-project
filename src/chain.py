@@ -9,7 +9,7 @@ from src.models.response_schema import Source, RAGResponse
 load_dotenv()
 
 
-llm = ChatGroq(model="qwen/qwen3-32b", temperature=0.3)
+llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0.3)
 
 DISCLAIMER = (
     "\n\n---\nThis information is based on LangChain documentation. "
