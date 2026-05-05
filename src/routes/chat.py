@@ -34,6 +34,26 @@ async def ask_stream(request: QueryRequest):
         retriever = get_retriever()
 
         docs = retriever.invoke(question)
+
+        if not docs:
+            full_answer = (
+                "I couldn't find any knowledge-base chunks that meet the minimum "
+                "cosine similarity threshold for this question. Please rephrase "
+                "the question or add more relevant documents to the knowledge base."
+                + DISCLAIMER
+            )
+            yield (
+                "data: "
+                + json.dumps(
+                    {
+                        "done": True,
+                        "answer": full_answer,
+                        "sources": [],
+                    }
+                )
+                + "\n\n"
+            )
+            return
         context = format_docs(docs)
         messages = prompt_template.format_messages(context=context, question=question)
 

@@ -1,9 +1,12 @@
-from typing import TypedDict, NamedTuple, Iterator
+from typing import Iterator
+from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableConfig
-from langchain import ChatGroq
+from langchain_groq import ChatGroq
 from src.retriever import get_retriever
 from src.models.response_schema import Source, RAGResponse
+
+load_dotenv()
 
 
 llm = ChatGroq(model="qwen/qwen3-32b", temperature=0.3)
@@ -57,6 +60,15 @@ class RAGChain(Runnable):
 
         docs = retriever.invoke(question)
 
+        if not docs:
+            answer = (
+                "I couldn't find any knowledge-base chunks that meet the minimum "
+                f"cosine similarity threshold for this question. Please rephrase "
+                "the question or add more relevant documents to the knowledge base."
+                + DISCLAIMER
+            )
+            return {"answer": answer, "sources": []}
+
         context = format_docs(docs)
         messages = self.prompt_template.format_messages(
             context=context, question=question
@@ -74,6 +86,15 @@ class RAGChain(Runnable):
         retriever = self._get_retriever()
 
         docs = retriever.invoke(question)
+
+        if not docs:
+            yield (
+                "I couldn't find any knowledge-base chunks that meet the minimum "
+                "cosine similarity threshold for this question. Please rephrase "
+                "the question or add more relevant documents to the knowledge base."
+            )
+            yield DISCLAIMER
+            return
 
         context = format_docs(docs)
         messages = self.prompt_template.format_messages(

@@ -1,7 +1,7 @@
 [project]
 name = "kbai-final"
 version = "0.1.0"
-description = "Add your description here"
+description = "RAG Assistant"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,6 +10,20 @@ dependencies = [
     "langchain-community>=0.4.1",
     "langchain-groq>=1.1.2",
     "langchain-huggingface>=1.2.2",
+    "langchain-chroma>=1.0.0",
     "pydantic-settings>=2.14.0",
     "uvicorn[standard]>=0.46.0",
+    "pypdf>=4.0.0",
+    "docx2txt>=0.8",
+    "sentence-transformers>=3.0",
+    "transformers>=4.46,<4.47",
+    "tokenizers>=0.20,<0.21",
+    "huggingface-hub<1.0",
+    "python-multipart>=0.0.9",
+    "python-dotenv>=1.0.0",
+    "streamlit>=1.40.0",
+    "plotly>=5.24.0",
+    "scikit-learn>=1.6.0",
+    "pandas>=2.2.0",
+    "numpy>=2.0.0",
 ]
