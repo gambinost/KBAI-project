@@ -3,17 +3,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableConfig
 from langchain import ChatGroq
 from src.retriever import get_retriever
-
-
-class Source(NamedTuple):
-    source: str
-    page: str
-    chunk: str
-
-
-class RAGResponse(TypedDict):
-    answer: str
-    sources: list[Source]
+from src.models.response_schema import Source, RAGResponse
 
 
 llm = ChatGroq(model="qwen/qwen3-32b", temperature=0.3)

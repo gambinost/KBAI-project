@@ -9,6 +9,4 @@ def get_retriever():
     vectorstore = FAISS.load_local(
         "data/vectorstore", embeddings, allow_dangerous_deserialization=True
     )
-    return vectorstore.as_retriever(
-        kwargs={"search_kwargs": {"k": 5}, "temperature": 0.65}
-    )
+    return vectorstore.as_retriever(search_kwargs={"k": 5, "score_threshold": 0.65})
